@@ -140,6 +140,17 @@ async_modify_device_param_response = {
     "status": "ok",
 }
 
+set_system_mode_request = {
+    "device_id": "device",
+    "module_id": "module",
+    "system_mode": "summer",
+    "access_token": "12345",
+}
+
+set_system_mode_response = {
+    "status": "ok",
+}
+
 refresh_token_request = {
     "grant_type": "refresh_token",
     "client_id": "client",
@@ -210,6 +221,32 @@ class TestThermostat:
             assert len(devices) == len(expected_devices)
             for x in zip(devices, expected_devices):
                 assert x[0] == Device(**x[1])
+
+    async def test_async_set_system_mode__invalid_request_params__raises_error(self, respx_mock: MockRouter):
+        respx_mock.post("https://api.netatmo.com/api/setsystemmode",
+                        data=set_system_mode_request).respond(400)
+
+        async with thermostat_client("", "", token, None) as client:
+            with pytest.raises(RequestClientException):
+                await client.async_set_system_mode(set_system_mode_request["device_id"], set_system_mode_request["module_id"], SystemMode.SUMMER)
+
+    async def test_async_set_system_mode__server_errors__retry_until_success(self, respx_mock: MockRouter):
+        respx_mock.post("https://api.netatmo.com/api/setsystemmode", data=set_system_mode_request).mock(side_effect=[
+            httpx.Response(500),
+            httpx.Response(200, json=set_system_mode_response),
+        ])
+
+        async with thermostat_client("", "", token, None) as client:
+            await client.async_set_system_mode(set_system_mode_request["device_id"], set_system_mode_request["module_id"], SystemMode.SUMMER)
+
+            assert respx_mock.calls.call_count == 2
+
+    async def test_async_set_system_mode__valid_request_params__doesnt_raise_error(self, respx_mock: MockRouter):
+        respx_mock.post("https://api.netatmo.com/api/setsystemmode",
+                        data=set_system_mode_request).respond(200, json=set_system_mode_response)
+
+        async with thermostat_client("", "", token, None) as client:
+            await client.async_set_system_mode(set_system_mode_request["device_id"], set_system_mode_request["module_id"], SystemMode.SUMMER)
 
     async def test_async_get_measure__invalid_request_params__raises_error(self, respx_mock: MockRouter):
         respx_mock.post("https://api.netatmo.com/api/getmeasure",

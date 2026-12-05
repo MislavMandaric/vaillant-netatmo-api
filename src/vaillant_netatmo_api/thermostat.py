@@ -101,6 +101,32 @@ class ThermostatClient(BaseClient):
 
         return [Home(**home) for home in body["body"]["homes"]]
 
+    async def async_set_system_mode(
+        self, device_id: str, module_id: str, system_mode: SystemMode
+    ) -> None:
+        """
+        Change the thermostat's system mode (summer, winter or frostguard) to the provided value.
+
+        On success, returns nothing. On error, throws an exception.
+        """
+
+        path = _SET_SYSTEM_MODE_PATH
+        data = {
+            "device_id": device_id,
+            "module_id": module_id,
+            "system_mode": system_mode.value,
+        }
+
+        body = await self._old_post(
+            path,
+            data=data,
+        )
+
+        if body["status"] != _RESPONSE_STATUS_OK:
+            raise NonOkResponseException(
+                "Unknown response error. Check the log for more details.", path=path, data=data, body=body
+            )
+
     async def async_set_home_data(
         self,
         home_id: str,
